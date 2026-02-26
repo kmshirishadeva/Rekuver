@@ -1,0 +1,149 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Hospital Table: Stores information about each hospital
+model Hospital {
+  Hos_id              String   @id @db.Uuid
+  name                String?
+  email               String?   @unique
+  phone_number        String?
+  address             String?
+  city                String?
+  registration_number String?   @unique
+  created_at          DateTime @default(now()) @db.Timestamptz
+
+  // Relations
+  doc_hosp    DocHosp[]
+  sug_doc_hos SugDocHos[]
+
+  @@map("hospital")
+}
+
+// Doctor Table: Stores professional information for each doctor
+model Doctor {
+  Doc_id                           String   @id @db.Uuid
+  full_name                        String?
+  email                            String?   @unique
+  phone_number                     String?
+  specialization                   String?
+  experience_years                 Int?
+  hospital_affiliation             String?
+  professional_registration_number String?   @unique
+  bio                              String?
+  created_at                       DateTime  @default(now()) @db.Timestamptz
+
+  // Relations
+  doc_hosp    DocHosp[]
+  sug_doc_hos SugDocHos[]
+
+  @@map("doctor")
+}
+
+// Doc_Hosp Table: A junction table linking doctors to hospitals
+model DocHosp {
+  Doc_Hos_id String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  Doc_id     String   @db.Uuid
+  Hos_id     String   @db.Uuid
+  created_at DateTime @default(now()) @db.Timestamptz
+
+  // Relations
+  doctor   Doctor    @relation(fields: [Doc_id], references: [Doc_id], onDelete: Cascade)
+  hospital Hospital  @relation(fields: [Hos_id], references: [Hos_id], onDelete: Cascade)
+  appointments Appointment[]
+
+  @@unique([Doc_id, Hos_id])
+  @@map("doc_hosp")
+}
+
+// Surgery Table: A master list of all possible surgery types
+model Surgery {
+  Sug_id      String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name        String   @unique
+  description String?
+  category    String?
+
+  // Relations
+  sug_doc_hos SugDocHos[]
+
+  @@map("surgery")
+}
+
+// Sug_Doc_Hos Table: The core table defining a specific surgery offering
+model SugDocHos {
+  sug_doc_hos_id String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  Sug_id         String   @db.Uuid
+  Doc_id         String   @db.Uuid
+  Hos_id         String   @db.Uuid
+  price          Decimal  @db.Decimal(10, 2)
+  description    String?
+  created_at     DateTime @default(now()) @db.Timestamptz
+
+  // Relations
+  surgery  Surgery           @relation(fields: [Sug_id], references: [Sug_id], onDelete: Cascade)
+  doctor   Doctor            @relation(fields: [Doc_id], references: [Doc_id], onDelete: Cascade)
+  hospital Hospital          @relation(fields: [Hos_id], references: [Hos_id], onDelete: Cascade)
+  surgery_procedures SurgeryProcedure[]
+
+  @@map("sug_doc_hos")
+}
+
+// Patient Table: Stores patient information, linked to their authentication identity
+model Patient {
+  pid            String    @id @db.Uuid
+  full_name      String?
+  email          String?   @unique
+  phone_number   String?
+  address        String?
+  age            Int?
+  gender         String?
+  created_at     DateTime  @default(now()) @db.Timestamptz
+
+  // Relations
+  appointments Appointment[]
+
+  @@map("patient")
+}
+
+// Appointment Table: Manages the scheduling of appointments
+model Appointment {
+  Ap_no                String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  Pid                  String    @db.Uuid
+  Doc_Hos_id           String?   @db.Uuid
+  appointment_datetime DateTime  @db.Timestamptz
+  status               String    @default("pending")
+  notes                String?
+  created_at           DateTime  @default(now()) @db.Timestamptz
+
+  // Relations
+  patient           Patient          @relation(fields: [Pid], references: [pid], onDelete: Cascade)
+  doc_hosp          DocHosp?         @relation(fields: [Doc_Hos_id], references: [Doc_Hos_id], onDelete: SetNull)
+  surgery_procedure SurgeryProcedure?
+
+  @@map("appointment")
+}
+
+// Surgery_Procedure Table: Links a confirmed appointment to the specific surgery offering
+model SurgeryProcedure {
+  Pro_id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  Ap_no            String   @unique @db.Uuid
+  sug_doc_hos_id   String   @db.Uuid
+  created_at       DateTime @default(now()) @db.Timestamptz
+
+  // Relations
+  appointment  Appointment @relation(fields: [Ap_no], references: [Ap_no], onDelete: Cascade)
+  sug_doc_hos  SugDocHos   @relation(fields: [sug_doc_hos_id], references: [sug_doc_hos_id], onDelete: Cascade)
+
+  @@map("surgery_procedure")
+}
